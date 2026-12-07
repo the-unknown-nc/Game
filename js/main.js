@@ -26,11 +26,9 @@ G.state = {
   stars: [],
   credits: G.START_CREDITS,
   station: { x: 3000, y: 3000, r: 90 },
-  world: 6000,
+  world: 12000,
   time: 0,
-  wave: 1,
-  pirateTimer: 45,
-  peaceTimer: 0,
+  factions: [],
   controlled: null,
   paused: false,
   over: false,
@@ -53,6 +51,12 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyP') st.paused = !st.paused;
   if (e.code === 'KeyX') cycleControl();
+  if (e.code === 'KeyV') G.sellSelection();
+  if (e.code === 'KeyR') G.repairSelection();
+  if (e.code === 'KeyT') G.setOrder('hold');
+  if (e.code === 'KeyL') G.setOrder('auto');
+  if (e.code === 'KeyO') G.setOrder('assault');
+  if (e.code === 'KeyY') G.setOrder('salvage');
   if (e.code === 'Escape') {
     if (st.placingBase) { st.credits += G.BASE_DEF.cost; st.placingBase = false; }
     st.buildMode = null;
@@ -108,7 +112,7 @@ canvas.addEventListener('mousedown', (e) => {
     if (!s.alive || s.faction !== 'player' || s.kind === 'base' || s.cat === 'drone') continue;
     if (Math.hypot(s.x - wx, s.y - wy) < s.radius + 12) {
       if (e.shiftKey) st.selected.add(s);
-      else if (st.selected.has(s)) st.selected.delete(s);
+      else if (st.selected.has(s)) G.controlShip(s);
       else st.selected.add(s);
       G.refreshHUD();
       return;
@@ -198,20 +202,127 @@ function spawnDebrisField() {
   }
 }
 
-function spawnPirateWave() {
+function spawnFactions() {
   const st = G.state;
-  const n = 2 + Math.min(6, st.wave);
-  const tier = Math.min(12, 1 + Math.floor(st.wave / 2));
-  const target = st.controlled;
-  for (let i = 0; i < n; i++) {
-    const cat = G.PIRATE_CATS[G.randInt(0, G.PIRATE_CATS.length - 1)];
-    const key = cat + Math.max(1, tier + G.randInt(-1, 0));
-    const a = G.rand(0, G.TAU), d = G.rand(900, 1400);
-    const p = new G.Ship(key, 'pirate',
-      (target ? target.x : st.station.x) + Math.cos(a) * d,
-      (target ? target.y : st.station.y) + Math.sin(a) * d);
-    st.ships.push(p);
-    G.burst(p.x, p.y, '#ff5c5c', 15);
+  const defs = [
+    { id: 'crimson', color: '#ff5c5c', ang: 0.4 },
+    { id: 'cobalt', color: '#818cf8', ang: Math.PI + 0.7 },
+  ];
+  for (const d of defs) {
+    const home = {
+      x: st.station.x + Math.cos(d.ang) * 4200,
+      y: st.station.y + Math.sin(d.ang) * 4200,
+    };
+    const fac = {
+      id: d.id, color: d.color, home,
+      credits: 4000, bought: 0,
+      buyTimer: G.rand(4, 9),
+      attackTimer: G.rand(75, 120),
+      defeated: false,
+    };
+    st.factions.push(fac);
+    const base = new G.Ship('basecore', d.id, home.x, home.y, 0);
+    const R = 4;
+    for (let gx = -R; gx <= R; gx++) for (let gy = -R; gy <= R; gy++) {
+      if (Math.abs(gx) !== R && Math.abs(gy) !== R) continue;
+      base.blocks.set(gx + ',' + gy, { t: 'W', hp: G.BLOCKS.W.hp });
+    }
+    base.blocks.set('-2,-5', { t: 'U', hp: G.BLOCKS.U.hp });
+    base.blocks.set('2,-5', { t: 'U', hp: G.BLOCKS.U.hp });
+    base.blocks.set('0,-5', { t: 'P', hp: G.BLOCKS.P.hp });
+    base.recompute();
+    st.ships.push(base);
+    for (let i = 0; i < 2; i++) {
+      const s = new G.Ship('salvager2', d.id, home.x + G.rand(-150, 150), home.y + 200 + i * 60, 0);
+      s.fleetSlot = i;
+      st.ships.push(s);
+    }
+    const f = new G.Ship('attacker2', d.id, home.x + 120, home.y - 160, 0);
+    f.fleetSlot = 2;
+    st.ships.push(f);
+    for (let i = 0; i < 24; i++) {
+      const a = G.rand(0, G.TAU), dd = G.rand(300, 1600);
+      const size = 1 + Math.floor(Math.random() * 4);
+      G.spawnDebris(home.x + Math.cos(a) * dd, home.y + Math.sin(a) * dd, 0, 0, size, size * G.rand(9, 13));
+    }
+  }
+}
+
+G.alert = (txt, ttl) => {
+  G.state.alert = txt;
+  G.state.alertTtl = ttl || 5;
+};
+
+function updateFaction(fac, dt) {
+  const st = G.state;
+  if (fac.defeated) return;
+
+  fac.buyTimer -= dt;
+  if (fac.buyTimer <= 0) {
+    const mine = st.ships.filter((s) => s.alive && s.faction === fac.id && s.kind !== 'base');
+    const salv = mine.filter((s) => s.salvors.length).length;
+    const fighters = mine.filter((s) => G.FIGHTER_CATS.includes(s.cat)).length;
+    const tier = Math.min(10, 1 + Math.floor(fac.bought / 8));
+    let key = null;
+    if (salv < 2 + Math.floor(fac.bought / 6)) key = 'salvager' + tier;
+    else if (fighters >= 4 && fac.bought % 7 === 3) key = 'medic' + tier;
+    else if (fighters >= 5 && fac.bought % 11 === 5) key = 'carrier' + Math.min(tier, 4);
+    else if (fighters < 12) {
+      key = G.PIRATE_CATS[G.randInt(0, G.PIRATE_CATS.length - 1)] + tier;
+    } else if (salv < 6) key = 'mastodon' + Math.min(tier, 3);
+    if (key && G.SHIP_DEFS[key] && fac.credits >= G.SHIP_DEFS[key].cost) {
+      fac.credits -= G.SHIP_DEFS[key].cost;
+      fac.bought++;
+      const a = G.rand(0, G.TAU);
+      const s = new G.Ship(key, fac.id,
+        fac.home.x + Math.cos(a) * 200, fac.home.y + Math.sin(a) * 200, 0);
+      s.fleetSlot = G.randInt(0, 4);
+      st.ships.push(s);
+      G.burst(s.x, s.y, fac.color, 8);
+    }
+    fac.buyTimer = fighters >= 6 ? 16 : 10;
+  }
+
+  fac.attackTimer -= dt;
+  if (fac.attackTimer <= 0) {
+    fac.attackTimer = G.rand(80, 130);
+    const fighters = st.ships.filter((s) => s.alive && s.faction === fac.id
+      && G.FIGHTER_CATS.includes(s.cat) && !s.mission);
+    if (fighters.length >= 2) {
+      let tgt = null, bd = Infinity;
+      for (const s of st.ships) {
+        if (!s.alive || s.faction !== 'player' || s.kind !== 'base') continue;
+        const d = Math.hypot(s.x - fac.home.x, s.y - fac.home.y);
+        if (d < bd) { bd = d; tgt = s; }
+      }
+      const target = tgt || st.station;
+      for (const f of fighters.slice(0, Math.min(4, fighters.length))) {
+        f.mission = { x: target.x + G.rand(-200, 200), y: target.y + G.rand(-200, 200), ttl: 90 };
+      }
+      G.alert('\u2694 ' + (G.FACTION_LABELS[fac.id] || fac.id) + ' lance un assaut !', 5);
+    }
+  }
+
+  const anyAlive = st.ships.some((s) => s.alive && s.faction === fac.id);
+  if (!anyAlive && fac.credits < 250) {
+    fac.defeated = true;
+    G.alert('\u2713 ' + (G.FACTION_LABELS[fac.id] || fac.id) + ' \u00e9limin\u00e9 !', 6);
+  }
+}
+
+function updateFactionDebris(fac, dt) {
+  const st = G.state;
+  fac.debTimer = (fac.debTimer === undefined ? G.rand(2, 5) : fac.debTimer) - dt;
+  if (fac.debTimer > 0) return;
+  fac.debTimer = G.rand(4, 7);
+  let near = 0;
+  for (const d of st.debris) {
+    if (Math.hypot(d.x - fac.home.x, d.y - fac.home.y) < 1800) near++;
+  }
+  if (near < 26) {
+    const a = G.rand(0, G.TAU), d2 = G.rand(400, 1600);
+    const size = 1 + Math.floor(Math.random() * 4);
+    G.spawnDebris(fac.home.x + Math.cos(a) * d2, fac.home.y + Math.sin(a) * d2, 0, 0, size, size * G.rand(9, 13));
   }
 }
 
@@ -236,10 +347,19 @@ function update(dt) {
     if (!s.alive) continue;
     s.controlled = s === st.controlled;
     s.selected = st.selected.has(s);
-    if (s.faction === 'player' && s !== st.controlled && s.kind !== 'base') G.updateBot(s, dt);
-    else if (s.faction === 'pirate') G.updatePirate(s, dt);
-    else if (s === st.controlled && (s.guns.length || s.launchers.length)) {
-      s.target = G.nearestEnemy(s, Math.max(G.BLOCKS.G.range, G.BLOCKS.M.range));
+    if (s.mission) {
+      s.mission.ttl -= dt;
+      if (s.mission.ttl <= 0) s.mission = null;
+    }
+    if (s.kind === 'base') {
+      s.target = G.nearestEnemy(s, G.BLOCKS.U.range * 1.3);
+    } else if (s.faction === 'player') {
+      if (s !== st.controlled) G.updateBot(s, dt);
+      else if (s.guns.length || s.launchers.length) {
+        s.target = G.nearestEnemy(s, Math.max(G.BLOCKS.G.range, G.BLOCKS.M.range));
+      }
+    } else {
+      G.updateBot(s, dt);
     }
     s.systems(dt);
     s.physics(dt);
@@ -248,7 +368,7 @@ function update(dt) {
 
     const cdx = s.x - st.world / 2, cdy = s.y - st.world / 2;
     const cd = Math.hypot(cdx, cdy);
-    if (cd > 2700 && s.kind !== 'base') {
+    if (cd > 5600 && s.kind !== 'base') {
       s.vx -= (cdx / cd) * 60 * dt;
       s.vy -= (cdy / cd) * 60 * dt;
     }
@@ -289,18 +409,9 @@ function update(dt) {
     );
   }
 
-  const pirates = st.ships.filter((s) => s.faction === 'pirate').length;
-  if (pirates === 0) {
-    st.peaceTimer = Math.max(0, st.pirateTimer);
-    st.pirateTimer -= dt;
-    if (st.pirateTimer <= 0) {
-      spawnPirateWave();
-      st.wave++;
-      st.pirateTimer = G.rand(40, 55);
-    }
-  } else {
-    st.peaceTimer = 0;
-    st.pirateTimer = Math.max(st.pirateTimer, 40);
+  for (const fac of st.factions) {
+    updateFaction(fac, dt);
+    if (!fac.defeated) updateFactionDebris(fac, dt);
   }
 
   if (ship && ship.alive) {
@@ -312,7 +423,6 @@ function update(dt) {
   if (G.uiTimer <= 0) {
     G.uiTimer = 0.2;
     G.refreshHUD();
-    document.getElementById('tb-repair').textContent = '🔧 Réparer (' + G.repairCostPreview() + ' cr)';
     document.getElementById('buildbar').classList.toggle('hidden', !st.buildMode);
     if (G.shopOpen()) G.renderShop(st.shopCat || 'salvager');
   }
@@ -342,7 +452,7 @@ function draw() {
 
   for (const s of st.ships) {
     if (!s.alive) continue;
-    if (s.faction === 'pirate' && !G.isDetected(s)) continue;
+    if (s.faction !== 'player' && !G.isDetected(s)) continue;
     s.draw(ctx);
   }
 
@@ -494,18 +604,6 @@ document.getElementById('btn-respawn').addEventListener('click', () => {
 
 function wireTopbar() {
   const st = G.state;
-  document.getElementById('tb-all').onclick = () => G.selectAll();
-  document.getElementById('tb-deselect').onclick = () => G.clearSelection();
-  document.getElementById('tb-sell').onclick = () => G.sellSelection();
-  document.getElementById('tb-repair').onclick = () => G.repairSelection();
-  document.getElementById('tb-follow').onclick = () => G.setOrder('auto');
-  document.getElementById('tb-hold').onclick = () => G.setOrder('hold');
-  document.getElementById('tb-salv').onclick = () => G.setOrder('salvage');
-  document.getElementById('tb-assault').onclick = () => G.setOrder('assault');
-  document.getElementById('tb-build').onclick = () => {
-    const base = nearestOwnBase();
-    if (base) st.buildMode = st.buildMode ? null : 'W';
-  };
   document.querySelectorAll('[data-piece]').forEach((b) => {
     b.onclick = () => { st.buildMode = b.dataset.piece; };
   });
@@ -520,6 +618,7 @@ function wireTopbar() {
 makeStars();
 spawnPlayerShip();
 spawnDebrisField();
+spawnFactions();
 wireTopbar();
 G.refreshHUD();
 let last = 0;

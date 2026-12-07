@@ -2,8 +2,8 @@
 
 Jeu spatial 2D : construis une flotte de vaisseaux modulaires parmi **101 types**
 (13 catégories × tiers), récupère des matériaux, commerce à la station, bâtis des
-forteresses (murs, portes, tourelles, dépôts, boucliers) et défends ton secteur
-contre les vagues de pirates.
+forteresses (murs, portes, tourelles, dépôts, boucliers) et affronte **deux
+empires rivaux** qui ont leur propre économie.
 
 ## Jouer
 
@@ -22,18 +22,16 @@ python3 -m http.server 8000
 | `ZQSD` / `WASD` / flèches | Poussée + rotation du vaisseau piloté |
 | `E` | Marchand (près de la station) |
 | `X` | Changer de vaisseau piloté |
-| Clic | Sélectionner un vaisseau (Maj : ajouter à la sélection) |
+| Clic | Sélectionner un vaisseau (Maj : ajouter) — clic sur un vaisseau déjà sélectionné : le piloter |
+| Clic liste de flotte (à gauche) | Piloter ce vaisseau (Maj : sélectionner) |
 | `1` `2` `3` | Sélectionner le groupe (Maj : assigner la sélection au groupe) |
+| `V` | Vendre : docké = vente immédiate, sinon les ramasseurs vont livrer |
+| `R` | Réparer la sélection (2 cr/HP) |
+| `T` / `L` / `Y` / `O` | Ordres : Tenir / Libre / Salvage / Assaut |
 | `B` | Mode construction (près d'une forteresse) |
 | Clic G / Clic D (construction) | Poser un bloc / retirer (remboursé à 50 %) |
 | `Échap` | Annuler (placement, construction, sélection) |
 | `P` | Pause |
-
-### Barre supérieure
-
-Tout sélectionner · désélectionner · **Vendre** (envoie les ramasseurs livrer,
-ou vend instantanément si tu es docké) · **Réparer** (2 cr/HP) · ordres
-**Libre / Tenir / Salvage / Assaut** · groupes G1-G3 · **Bâtir**.
 
 ## Systèmes
 
@@ -58,8 +56,11 @@ ou vend instantanément si tu es docké) · **Réparer** (2 cr/HP) · ordres
   boucliers (250). Les tourelles consomment des munitions : tous les 30 s le
   dépôt convertit le cargo des vaisseaux dockés (1 matériau = 4 munitions),
   le surplus est vendu.
-- **Vagues de pirates** : attaque périodique de plus en plus forte ; si une IA
-  n'a plus de vaisseaux, son tour est fini.
+- **Deux empires rivaux** (Crimson et Cobalt) : chacun a une forteresse, des
+  récolteurs qui ramassent et vendent, et achète des vaisseaux avec ses
+  crédits. Ils lancent des assauts contre ta base quand leur flotte est prête,
+  se défendent chez eux — et peuvent se battre entre eux. Une IA sans plus
+  aucun vaisseau et sans crédits est éliminée.
 
 ## Roadmap
 
@@ -69,7 +70,8 @@ ou vend instantanément si tu es docké) · **Réparer** (2 cr/HP) · ordres
 - [x] Collisions vaisseau-vaisseau / débris
 - [x] Brouillard de guerre + relais de scan
 - [x] Forteresses : murs, portes, tourelles, dépôts, boucliers + cycle munitions
-- [x] Vagues de pirates croissantes
+- [x] Empires rivaux avec économie, achats et assauts
+- [x] Piloter n'importe quel vaisseau de sa flotte
 - [ ] Tir de missile à angle choisi sur constructions lointaines
 - [ ] Logique d'ouverture des portes
 - [ ] Factions IA rivales avec leurs propres bases

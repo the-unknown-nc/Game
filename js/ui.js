@@ -3,12 +3,23 @@ window.G = window.G || {};
 
 const $ = (id) => document.getElementById(id);
 
+G.controlShip = (s) => {
+  const st = G.state;
+  if (!s || !s.alive || s.faction !== 'player' || s.kind === 'base' || s.cat === 'drone') return;
+  st.controlled = s;
+  st.selected.clear();
+  st.selected.add(s);
+  G.refreshHUD();
+};
+
 G.refreshHUD = () => {
   const st = G.state;
-  $('t-credits').textContent = '💰 ' + Math.round(st.credits).toLocaleString('fr-FR') + ' cr';
-  $('t-selection').textContent = st.selected.size > 0
-    ? '🛰 ' + st.selected.size + ' sélectionné(s)'
-    : 'Aucune sélection — clic sur un vaisseau ou [Tout]';
+  const status = $('status');
+  if (status) {
+    const sel = st.selected.size > 0 ? ' | ' + st.selected.size + ' SELECT' : '';
+    status.innerHTML = '<span class="green">CREDITS ' + Math.round(st.credits).toLocaleString('fr-FR') + '</span>'
+      + '<span class="dim">' + sel + '</span>';
+  }
 
   const fleet = st.ships.filter((s) => s.alive && s.faction === 'player' && s.kind !== 'base' && s.cat !== 'drone');
   const div = $('fleet');
@@ -29,23 +40,17 @@ G.refreshHUD = () => {
     line += s === st.controlled ? ' (toi)' : '';
     el.textContent = line;
     el.onclick = (e) => {
-      if (e.shiftKey) st.selected.add(s);
-      else {
-        if (st.selected.has(s) && st.selected.size === 1) st.selected.delete(s);
-        else { st.selected.clear(); st.selected.add(s); }
-      }
+      if (e.shiftKey) { if (st.selected.has(s)) st.selected.delete(s); else st.selected.add(s); }
+      else G.controlShip(s);
       G.refreshHUD();
     };
     div.appendChild(el);
   }
 
-  const pirates = st.ships.filter((s) => s.alive && s.faction === 'pirate').length;
   const banner = $('banner');
-  if (pirates === 0 && st.peaceTimer > 0) {
-    banner.textContent = '✅ Secteur nettoyé — prochaine vague dans ' + Math.ceil(st.peaceTimer) + 's (vague ' + (st.wave + 1) + ')';
-    banner.classList.remove('hidden');
-  } else if (pirates > 0) {
-    banner.textContent = '⚔ Vague ' + st.wave + ' — ' + pirates + ' pirate(s) signalé(s)';
+  if (st.alert && st.alertTtl > 0) {
+    st.alertTtl -= 0.2;
+    banner.textContent = st.alert;
     banner.classList.remove('hidden');
   } else {
     banner.classList.add('hidden');
@@ -294,8 +299,9 @@ G.drawMinimap = (mctx) => {
       mctx.shadowBlur = 0;
       mctx.globalAlpha = 1;
     } else if (G.isDetected(s)) {
-      mctx.fillStyle = '#ff5c5c';
-      mctx.fillRect(s.x * f - 2, s.y * f - 2, 4, 4);
+      mctx.fillStyle = (G.FACTION_COLORS || {})[s.faction] || '#ff5c5c';
+      const sz = s.kind === 'base' ? 5 : 4;
+      mctx.fillRect(s.x * f - sz / 2, s.y * f - sz / 2, sz, sz);
     }
   }
 };

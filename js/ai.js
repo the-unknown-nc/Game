@@ -1,6 +1,8 @@
 'use strict';
 window.G = window.G || {};
 
+G.FIGHTER_CATS = ['attacker', 'interceptor', 'tank', 'missile', 'bomber'];
+
 function seek(ship, tx, ty, stopDist) {
   const dx = tx - ship.x, dy = ty - ship.y;
   const d = Math.hypot(dx, dy);
@@ -32,9 +34,31 @@ G.nearestEnemy = (ship, maxDist) => {
 function nearestDebris(ship, maxDist) {
   let best = null, bd = maxDist;
   for (const d of G.state.debris) {
-    if (d.size > ship.grip) continue;
+    if (d.dead || d.value <= 0.5 || d.size > ship.grip) continue;
     const dd = Math.hypot(d.x - ship.x, d.y - ship.y);
     if (dd < bd) { bd = dd; best = d; }
+  }
+  return best;
+}
+
+function factionOf(ship) {
+  return (G.state.factions || []).find((f) => f.id === ship.faction) || null;
+}
+
+function flagshipOf(ship, st) {
+  if (ship.faction === 'player') return st.controlled;
+  let best = null, bd = Infinity;
+  for (const s of st.ships) {
+    if (!s.alive || s.faction !== ship.faction || s.kind !== 'base') continue;
+    const d = Math.hypot(s.x - ship.x, s.y - ship.y);
+    if (d < bd) { bd = d; best = s; }
+  }
+  if (best) return best;
+  bd = Infinity;
+  for (const s of st.ships) {
+    if (!s.alive || s.faction !== ship.faction || s.kind === 'base' || s.cat === 'drone') continue;
+    const d = Math.hypot(s.x - ship.x, s.y - ship.y);
+    if (d < bd) { bd = d; best = s; }
   }
   return best;
 }
@@ -62,18 +86,42 @@ function engage(ship, enemy, ideal) {
 }
 
 function followFlagship(ship, st) {
-  const flagship = st.controlled;
-  const off = st.fleetOffsets[ship.fleetSlot % st.fleetOffsets.length];
-  const fx = (flagship ? flagship.x : st.station.x) + off.x;
-  const fy = (flagship ? flagship.y : st.station.y) + off.y;
-  seek(ship, fx, fy, 40);
+  const flagship = flagshipOf(ship, st);
+  const fx = flagship ? flagship.x : st.station.x;
+  const fy = flagship ? flagship.y : st.station.y;
+  const slot = ship.fleetSlot || (ship.faction === 'player' ? 0 : 1);
+  const off = st.fleetOffsets[slot % st.fleetOffsets.length];
+  seek(ship, fx + off.x, fy + off.y, 40);
 }
 
 function deliverCargo(ship, st) {
-  const sp = ship.sellPoint();
+  let sp = null;
+  if (ship.faction === 'player') {
+    let needBase = null;
+    for (const s of st.ships) {
+      if (!s.alive || s.faction !== 'player' || s.kind !== 'base') continue;
+      if (s.ammo < s.ammoMax * 0.9 && Math.hypot(s.x - ship.x, s.y - ship.y) < 3500) { needBase = s; break; }
+    }
+    sp = needBase || ship.sellPoint();
+  } else {
+    const fac = factionOf(ship);
+    for (const s of st.ships) {
+      if (!s.alive || s.faction !== ship.faction || s.kind !== 'base') continue;
+      if (Math.hypot(s.x - ship.x, s.y - ship.y) < 3500) { sp = s; break; }
+    }
+    if (!sp) sp = { x: fac ? fac.home.x : st.station.x, y: fac ? fac.home.y : st.station.y, home: true };
+  }
   const d = seek(ship, sp.x, sp.y, 100);
   if (d < 160) {
-    st.credits += Math.round(ship.cargo);
+    if (sp.home) {
+      const fac = factionOf(ship);
+      if (fac) fac.credits += Math.round(ship.cargo);
+    } else if (ship.faction === 'player') {
+      st.credits += Math.round(ship.cargo);
+    } else {
+      const fac = factionOf(ship);
+      if (fac) fac.credits += Math.round(ship.cargo);
+    }
     ship.cargo = 0;
   }
 }
@@ -116,6 +164,7 @@ G.updateBot = (ship, dt) => {
   if (ship.order === 'assault') {
     const enemy = G.nearestEnemy(ship, 3000);
     if (enemy) { engage(ship, enemy, 180 + ship.radius); return; }
+    if (ship.mission) { seek(ship, ship.mission.x, ship.mission.y, 120); return; }
     followFlagship(ship, st);
     return;
   }
@@ -124,9 +173,6 @@ G.updateBot = (ship, dt) => {
     if (ship.cargo > 0.5) { deliverCargo(ship, st); return; }
     ship.order = 'auto';
   }
-
-  const isFighter = ship.cat === 'attacker' || ship.cat === 'interceptor'
-    || ship.cat === 'tank' || ship.cat === 'missile' || ship.cat === 'bomber';
 
   if (ship.cat === 'carrier') {
     const enemy = G.nearestEnemy(ship, 1100);
@@ -138,9 +184,21 @@ G.updateBot = (ship, dt) => {
     return;
   }
 
-  if (isFighter) {
+  if (G.FIGHTER_CATS.includes(ship.cat)) {
     const enemy = G.nearestEnemy(ship, 1400);
     if (enemy) { engage(ship, enemy, 180 + ship.radius); return; }
+    if (ship.mission) {
+      const d = seek(ship, ship.mission.x, ship.mission.y, 140);
+      if (d < 220) ship.mission = null;
+      return;
+    }
+    if (ship.faction !== 'player') {
+      const home = flagshipOf(ship, st);
+      if (home) {
+        const d = Math.hypot(ship.x - home.x, ship.y - home.y);
+        if (d > 700) { seek(ship, home.x, home.y, 250); return; }
+      }
+    }
     followFlagship(ship, st);
     return;
   }
@@ -148,8 +206,8 @@ G.updateBot = (ship, dt) => {
   if (ship.salvors.length) {
     const enemy = G.nearestEnemy(ship, 450);
     if (enemy && ship.cargo < ship.cap) {
-      const flagship = st.controlled;
-      seek(ship, flagship ? flagship.x : st.station.x, flagship ? flagship.y : st.station.y, 80);
+      const home = flagshipOf(ship, st);
+      seek(ship, home ? home.x : st.station.x, home ? home.y : st.station.y, 80);
       return;
     }
     if (ship.cargo >= ship.cap * 0.98) { deliverCargo(ship, st); return; }
@@ -164,14 +222,4 @@ G.updateBot = (ship, dt) => {
     if (deb) { seek(ship, deb.x, deb.y, 30); return; }
   }
   followFlagship(ship, st);
-};
-
-G.updatePirate = (ship, dt) => {
-  generalBuff(ship);
-  const enemy = G.nearestEnemy(ship, 4000);
-  if (enemy) {
-    engage(ship, enemy, 160 + ship.radius);
-  } else {
-    ship.input.fwd = 0;
-  }
 };

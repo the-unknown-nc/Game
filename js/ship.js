@@ -335,7 +335,11 @@ class Ship {
         const toAmmo = Math.min(need, gathered * 4);
         this.ammo += toAmmo;
         const surplus = gathered - toAmmo / 4;
-        if (surplus > 0 && this.faction === 'player') st.credits += Math.round(surplus);
+        if (surplus > 0) {
+          const fac = (st.factions || []).find((f) => f.id === this.faction);
+          if (fac) fac.credits += Math.round(surplus);
+          else if (this.faction === 'player') st.credits += Math.round(surplus);
+        }
       }
     }
   }
@@ -420,6 +424,7 @@ class Ship {
       ctx.arc(this.x, this.y, this.aura, 0, G.TAU);
       ctx.stroke();
     }
+    const fc = (G.FACTION_COLORS || {})[this.faction] || '#ff5c5c';
     if (this.faction === 'player' && this.kind !== 'base') {
       ctx.strokeStyle = this.controlled ? 'rgba(74, 222, 128, 0.85)'
         : this.selected ? 'rgba(56, 189, 248, 0.9)' : 'rgba(74, 222, 128, 0.25)';
@@ -440,7 +445,7 @@ class Ship {
       ctx.arc(this.x, this.y, this.radius + 12, 0, G.TAU);
       ctx.stroke();
     } else {
-      ctx.strokeStyle = 'rgba(255, 92, 92, 0.4)';
+      ctx.strokeStyle = fc + '66';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.radius + 5, 0, G.TAU);
