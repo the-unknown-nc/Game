@@ -5,45 +5,108 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; color: #cfd8e3; }
 #game { position: absolute; inset: 0; display: block; }
 
 #minimap {
-  position: absolute; top: 12px; right: 12px;
+  position: absolute; top: 54px; right: 12px;
   background: rgba(5, 10, 20, 0.75);
   border: 1px solid #2a3a55; border-radius: 6px;
 }
 
+.hidden { display: none !important; }
+
+/* ---------- Barre supérieure ---------- */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 8px 12px;
+  background: rgba(7, 13, 24, 0.92);
+  border-bottom: 1px solid #24344f;
+  pointer-events: auto;
+}
+#t-credits { font-size: 16px; font-weight: 700; color: #4ade80; white-space: nowrap; }
+#t-selection { font-size: 13px; color: #9fb2cc; margin-left: 6px; white-space: nowrap; }
+.tb-sep { width: 1px; height: 20px; background: #24344f; margin: 0 4px; }
+#topbar button {
+  font-size: 12px; padding: 5px 10px;
+  background: #16233a; color: #cfd8e3;
+  border: 1px solid #2a3a55; border-radius: 5px; cursor: pointer;
+}
+#topbar button:hover { background: #1f3050; border-color: #3b5a86; }
+
+#banner {
+  position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+  z-index: 15; padding: 6px 18px;
+  font-size: 14px; font-weight: 600; color: #ffd54a;
+  background: rgba(7, 13, 24, 0.85);
+  border: 1px solid #3b5a86; border-radius: 6px;
+  pointer-events: none; white-space: nowrap;
+}
+
+/* ---------- Barre de construction ---------- */
+#buildbar {
+  position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%);
+  z-index: 15; display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px;
+  background: rgba(7, 13, 24, 0.92);
+  border: 1px solid #3b5a86; border-radius: 8px;
+  pointer-events: auto; flex-wrap: wrap; justify-content: center;
+}
+#buildbar span { font-size: 12px; color: #7d8ea6; }
+#buildbar button {
+  font-size: 12px; padding: 5px 10px;
+  background: #16233a; color: #cfd8e3;
+  border: 1px solid #2a3a55; border-radius: 5px; cursor: pointer;
+}
+#buildbar button:hover { background: #1f3050; border-color: #3b5a86; }
+
+/* ---------- Flotte & hint ---------- */
 #hud { position: absolute; inset: 0; pointer-events: none; }
-#hud-left { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 4px; }
-.hud-line { font-size: 15px; font-weight: 600; text-shadow: 0 0 6px #000; }
-#fleet { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+#fleet {
+  position: absolute; top: 54px; left: 12px;
+  display: flex; flex-direction: column; gap: 3px; pointer-events: auto;
+  max-height: 55vh; overflow-y: auto;
+}
 .fleet-entry {
   font-size: 12px; padding: 3px 8px; border-radius: 4px;
   background: rgba(10, 20, 35, 0.7); border: 1px solid #24344f; cursor: pointer;
+  white-space: nowrap;
 }
 .fleet-entry.active { border-color: #4ade80; color: #a7f3c9; }
+.fleet-entry.sel { border-color: #22d3ee; color: #a5f3fc; background: rgba(8, 47, 60, 0.8); }
 #hint {
   position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
-  font-size: 13px; color: #7d8ea6; text-shadow: 0 0 6px #000; white-space: nowrap;
+  font-size: 13px; color: #7d8ea6; text-shadow: 0 0 6px #000;
+  white-space: nowrap; text-align: center;
 }
 
-.hidden { display: none !important; }
-
+/* ---------- Boutique ---------- */
 #shop {
-  position: absolute; inset: 0; background: rgba(3, 6, 12, 0.72);
+  position: absolute; inset: 0; z-index: 30;
+  background: rgba(3, 6, 12, 0.72);
   display: flex; align-items: center; justify-content: center;
 }
 #shop-box {
-  width: min(560px, 92vw); max-height: 88vh; overflow-y: auto;
+  width: min(600px, 92vw); max-height: 88vh; overflow-y: auto;
   background: #0b1420; border: 1px solid #2a3a55; border-radius: 10px; padding: 18px 22px;
 }
 #shop-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid #24344f; padding-bottom: 10px; }
 #shop-head h1 { font-size: 20px; color: #ffd54a; }
 #shop-credits { color: #4ade80; font-weight: 700; }
 #shop-close { margin-left: auto; color: #7d8ea6; font-size: 12px; }
+#shop-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+#shop-tabs .tab {
+  font-size: 12px; padding: 4px 10px;
+  background: #101a2c; color: #7d8ea6;
+  border: 1px solid #24344f; border-radius: 999px; cursor: pointer;
+}
+#shop-tabs .tab:hover { color: #cfd8e3; }
+#shop-tabs .tab-on { background: #1f3050; color: #ffd54a; border-color: #3b5a86; }
 .shop-sec { margin-top: 14px; }
 .shop-sec h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #7d8ea6; margin-bottom: 8px; }
 .shop-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .shop-row .info { flex: 1; }
 .shop-row .info b { color: #e2e8f0; }
 .shop-row .info small { display: block; color: #7d8ea6; font-size: 11px; }
+button.buy { background: #38bdf8; }
+
 button {
   font-family: inherit; font-size: 13px; font-weight: 600; color: #0b1420;
   background: #4ade80; border: none; border-radius: 5px; padding: 7px 14px; cursor: pointer;
@@ -52,8 +115,10 @@ button:disabled { background: #2a3a55; color: #66768d; cursor: not-allowed; }
 button.buy { background: #38bdf8; }
 button.red { background: #ff5c5c; color: #fff; }
 
+/* ---------- Game over ---------- */
 #gameover {
-  position: absolute; inset: 0; background: rgba(20, 4, 8, 0.85);
+  position: absolute; inset: 0; z-index: 40;
+  background: rgba(20, 4, 8, 0.85);
   display: flex; align-items: center; justify-content: center;
 }
 #go-box { text-align: center; }
