@@ -14,13 +14,15 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+G.START_CREDITS = 2000000;
+
 G.state = {
   ships: [],
   debris: [],
   bullets: [],
   parts: [],
   stars: [],
-  credits: 0,
+  credits: G.START_CREDITS,
   station: { x: 3000, y: 3000, r: 90 },
   world: 6000,
   time: 0,
