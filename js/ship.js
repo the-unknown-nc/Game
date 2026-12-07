@@ -4,6 +4,7 @@ window.G = window.G || {};
 class Ship {
   constructor(defKey, faction, x, y, angle) {
     const def = G.SHIP_DEFS[defKey];
+    this.def = def;
     this.defKey = defKey;
     this.name = def.name;
     this.kind = def.kind;
@@ -78,8 +79,10 @@ class Ship {
       const F = G.BLOCKS.E.thrust;
       const fxu = sa, fyu = -ca;
       for (const e of this.engines) {
+        const rx = e.x * ca - e.y * sa;
+        const ry = e.x * sa + e.y * ca;
         fx += fxu * F; fy += fyu * F;
-        torque += e.x * (fyu * F) - e.y * (fxu * F);
+        torque += rx * (fyu * F) - ry * (fxu * F);
       }
     }
     let turnAcc = 0;
