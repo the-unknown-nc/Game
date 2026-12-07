@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLEET COMMAND — Prototype</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="minimap" width="170" height="170"></canvas>
+
+<div id="hud">
+  <div id="hud-left">
+    <div class="hud-line" id="credits">💰 0 cr</div>
+    <div class="hud-line" id="cargo">📦 0 / 0</div>
+    <div class="hud-line" id="shipname">🚀 —</div>
+    <div id="fleet"></div>
+  </div>
+  <div id="hint">
+    ZQSD / WASD piloter · E marchand (près de la station) · X changer de vaisseau · P pause
+  </div>
+</div>
+
+<div id="shop" class="hidden">
+  <div id="shop-box">
+    <div id="shop-head">
+      <h1>🛰 STATION — MARCHAND</h1>
+      <span id="shop-credits"></span>
+      <span id="shop-close">[E] pour partir</span>
+    </div>
+    <div class="shop-sec">
+      <h2>Vente de matériaux</h2>
+      <div id="sell-line"></div>
+    </div>
+    <div class="shop-sec">
+      <h2>Chantier naval</h2>
+      <div id="shop-ships"></div>
+    </div>
+    <div class="shop-sec">
+      <h2>Cale sèche (flotte entière)</h2>
+      <div id="repair-line"></div>
+    </div>
+  </div>
+</div>
+
+<div id="gameover" class="hidden">
+  <div id="go-box">
+    <h1>💥 VAISSEAU DÉTRUIT</h1>
+    <p id="go-text"></p>
+    <button id="btn-respawn">Reprendre la mer — Ramasseur T1 (gratuit)</button>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
